@@ -9,6 +9,20 @@
 - **How well the search works.** On 60 test questions, I checked whether the right passage shows up in the top 5 results. It does for **77%** of them, against 60% for plain keyword search. If a later change makes search worse, an automatic check fails.
 - **Why I built it.** At work I built the same thing for [Thinker](https://thinker.aristai.io), a live product whose code is private. This is a from-scratch version on public data that anyone can read and run. It contains nothing from work.
 
+## What it looks like
+
+**1. The assistant asks, and you decide.** This is the screen you see when an assistant tries to connect:
+
+<img src="docs/consent.png" alt="Permission screen: Example AI Assistant wants to connect, with a checkbox for searching the library and a checkbox for reading full passages, a password field, and Allow and Deny buttons" width="480">
+
+**2. The assistant searches, and every result says where it came from.** A real result from the running server, shortened:
+
+> **Question:** How much added sugar is okay for a toddler?
+>
+> **Chapter 2: Infants and Toddlers, page 75.** "Toddler milks and toddler drinks are drinks supplemented with nutrients, and typically contain added sugars. A variety of nutrient-dense complementary foods and beverages without added sugars should be emphasized…"
+>
+> **Chapter 1: Nutrition and Health Across the Lifespan, page 55.** "Individuals who need 2,800 calories per day or less have less than 8 percent of calories available for added sugars…"
+
 The documents it ships with are the *Dietary Guidelines for Americans, 2020-2025* (a U.S. government work in the public domain): 164 pages, 592 passages.
 
 Everything below is for engineers.
