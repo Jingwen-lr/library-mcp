@@ -1,13 +1,24 @@
 # library-mcp
 
-A remote [MCP](https://modelcontextprotocol.io) server that lets Claude, ChatGPT or any MCP client search a document library on your behalf, after you sign in and choose what to share.
+**Lets an AI assistant such as Claude or ChatGPT search your documents, but only after you sign in and choose what it may see.**
 
-It is a small, complete example of two things that are easy to get wrong:
+## In plain words
+
+- **The problem.** AI assistants are more useful when they can look things up in your own documents. But you should decide what they can see, and be able to take that access back.
+- **What this does.** It puts a sign-in and permission screen in front of a document library. You tick what the assistant may do (search only, or also read full pages). You can cancel the access at any time.
+- **How well the search works.** On 60 test questions, I checked whether the right passage shows up in the top 5 results. It does for **77%** of them, against 60% for plain keyword search. If a later change makes search worse, an automatic check fails.
+- **Why I built it.** At work I built the same thing for [Thinker](https://thinker.aristai.io), a live product whose code is private. This is a from-scratch version on public data that anyone can read and run. It contains nothing from work.
+
+The documents it ships with are the *Dietary Guidelines for Americans, 2020-2025* (a U.S. government work in the public domain): 164 pages, 592 passages.
+
+Everything below is for engineers.
+
+## Technical summary
+
+A remote [MCP](https://modelcontextprotocol.io) server with two parts:
 
 - **OAuth 2.1 for an MCP server**: discovery, dynamic client registration, a consent screen, PKCE, scoped tokens, refresh-token rotation and revocation.
 - **Retrieval you can measure**: keyword, vector and hybrid search over the same corpus, scored on a 60-question golden set, with a gate that fails when retrieval gets worse.
-
-The library it ships with is the *Dietary Guidelines for Americans, 2020-2025* (a U.S. government work in the public domain): 164 pages, 592 passages.
 
 ## Quick start
 
