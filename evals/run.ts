@@ -3,9 +3,9 @@
  *
  *   npm run eval            print the table and the questions hybrid search misses
  *   npm run eval -- --write also refresh evals/RESULTS.md and the query-embedding cache
- *   npm run eval:gate       exit 1 if hybrid search falls below evals/baseline.json (used in CI)
+ *   npm run eval:gate       exit 1 if hybrid search falls below evals/baseline.json (part of `npm run check`)
  *
- * Query embeddings are cached in evals/query-embeddings.json so CI needs no model download.
+ * Query embeddings are cached in evals/query-embeddings.json so the gate needs no model download.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
