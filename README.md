@@ -1,0 +1,115 @@
+# library-mcp
+
+A remote [MCP](https://modelcontextprotocol.io) server that lets Claude, ChatGPT or any MCP client search a document library on your behalf, after you sign in and choose what to share.
+
+It is a small, complete example of two things that are easy to get wrong:
+
+- **OAuth 2.1 for an MCP server**: discovery, dynamic client registration, a consent screen, PKCE, scoped tokens, refresh-token rotation and revocation.
+- **Retrieval you can measure**: keyword, vector and hybrid search over the same corpus, scored on a 60-question golden set, with a CI gate that fails when retrieval gets worse.
+
+The library it ships with is the *Dietary Guidelines for Americans, 2020-2025* (a U.S. government work in the public domain): 164 pages, 592 passages.
+
+## Quick start
+
+```bash
+npm install
+OWNER_PASSWORD=choose-one npm run dev      # http://localhost:3000/mcp
+npx @modelcontextprotocol/inspector        # connect to http://localhost:3000/mcp and sign in
+```
+
+Needs Node 20 or later. No API keys: embeddings run locally (`all-MiniLM-L6-v2` through transformers.js, about 23 MB on first use).
+
+```bash
+npm test            # 25 tests: OAuth flow, tools, ranking, index freshness
+npm run eval        # retrieval eval table
+npm run eval:gate   # what CI runs
+npm run index       # rebuild data/index after changing the corpus or chunking
+```
+
+## What the model can do
+
+| Tool | Needs scope | Returns |
+|---|---|---|
+| `get_library_summary` | `library:search` | Sections and passage counts |
+| `search_library` | `library:search` | Up to 10 snippets with ids, sections and page numbers |
+| `read_source` | `library:read` | One full passage with its citation |
+
+Search returns snippets and reading returns full text on purpose. The owner can allow search without allowing full-text reads, and each tool checks the token's scopes itself.
+
+## How sign-in works
+
+```
+client                         library-mcp                          owner's browser
+  │  POST /mcp (no token)          │
+  │ ─────────────────────────────► │
+  │  401 + resource_metadata URL   │
+  │ ◄───────────────────────────── │
+  │  GET /.well-known/oauth-protected-resource/mcp, /.well-known/oauth-authorization-server
+  │  POST /register                │
+  │  open /authorize?code_challenge=…&scope=…&resource=…  ───────────────► consent screen
+  │                                │ ◄── POST /consent (password, ticked scopes)
+  │  redirect back with ?code=…    │
+  │  POST /token (code + PKCE verifier)
+  │  POST /mcp  Authorization: Bearer …
+```
+
+What the server enforces, each covered by a test in [`tests/oauth.test.ts`](tests/oauth.test.ts):
+
+- **Consent is explicit and can be narrowed.** The owner sees the client's name, where they will be sent back to, and each requested scope with a checkbox. They can grant less than was asked, never more.
+- **PKCE (S256) is required.** A wrong verifier fails, and a code works once and for one minute.
+- **Tokens are bound to this resource** ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)). A token issued for another resource is refused.
+- **Tokens are opaque and stored hashed.** Access tokens last one hour.
+- **Refresh tokens rotate.** Replaying an old one revokes every token from that grant, which is the signal that a refresh token leaked.
+- **Revocation** ([RFC 7009](https://www.rfc-editor.org/rfc/rfc7009)): revoking a refresh token ends the grant.
+- **The consent form cannot be used to guess the password.** Five wrong guesses close the request.
+- **Client-supplied text is escaped** on the consent screen, which is served with a strict Content-Security-Policy.
+
+The OAuth endpoints and metadata come from the official TypeScript SDK's `mcpAuthRouter`. The part written here is the provider behind it ([`src/oauth/provider.ts`](src/oauth/provider.ts), about 200 lines): consent, codes, tokens, rotation and revocation.
+
+## Retrieval eval
+
+`npm run eval` runs 60 questions through three search modes and checks whether a passage containing the question's gold phrase is in the top 5.
+
+| Mode | recall@1 | recall@3 | recall@5 | MRR |
+|---|---|---|---|---|
+| keyword (BM25) | 40.0% | 56.7% | 60.0% | 0.482 |
+| vector (MiniLM) | 45.0% | 70.0% | 75.0% | 0.566 |
+| hybrid (reciprocal-rank fusion) | 48.3% | 66.7% | 76.7% | 0.582 |
+
+Per-question ranks are in [`evals/RESULTS.md`](evals/RESULTS.md).
+
+**What this shows.** Hybrid search is best at rank 1 and rank 5 and has the best MRR, but vector search alone is better at rank 3 (70.0% against 66.7%). Fusion pulls in keyword matches that help on exact terms ("cassava", "CACFP") and sometimes pushes a good semantic match down a place or two. On 60 questions a 3-point gap is two questions, so the honest reading is: hybrid and vector are close here, and both clearly beat keyword search. The server uses hybrid because exact-term questions are common in real use and it wins on the top result.
+
+**The gate.** [`evals/baseline.json`](evals/baseline.json) sets a floor for hybrid recall@3 and recall@5. CI runs `npm run eval:gate` on every push and fails below the floor, so a change to chunking, tokenizing or fusion cannot quietly make search worse. Query embeddings are cached in the repo, so the gate needs no model download and gives the same numbers every run.
+
+**Limits of this eval.**
+
+- The questions were written with AI assistance from passages sampled across the document, then phrased the way a reader would ask. Every question is answerable, so this set does not measure how the system handles questions the library cannot answer.
+- Each question has one gold phrase. The document repeats some facts in several chapters, so a few "misses" are cases where search returned a different passage that also answers the question. The real recall is somewhat higher than the table says, and I have not measured by how much.
+- It measures retrieval only. Whether a model then answers correctly from the passages is a separate eval.
+
+## Design choices
+
+- **Stateless MCP endpoint.** Each request gets a fresh server and transport, so any instance can answer any call and nothing is lost on restart except in-memory auth state.
+- **In-memory auth state.** Clients, codes and tokens live in four maps inside the provider. That is right for a single-owner demo and wrong for a shared deployment; the maps are private to one file so they can move behind a database without touching anything else.
+- **One owner, one password.** There are no user accounts. Adding them means replacing the password check in `completeConsent` with a session lookup.
+- **Local embeddings.** A small model keeps the project free to run and the eval reproducible. A larger hosted model would likely score higher; the eval is how you would find out.
+- **Falls back to keyword search** if the embeddings are missing or stale, rather than failing.
+
+## Layout
+
+```
+src/library/   chunking, BM25, embeddings, hybrid retrieval, index loading
+src/oauth/     authorization provider and consent screen
+src/mcp/       the three tools
+src/app.ts     HTTP wiring
+evals/         golden set, runner, baseline, results
+data/          the corpus (extracted page text) and the committed index
+tests/         25 tests
+```
+
+## Source and license
+
+Code: MIT. Corpus: *Dietary Guidelines for Americans, 2020-2025*, U.S. Department of Agriculture and U.S. Department of Health and Human Services, [DietaryGuidelines.gov](https://www.dietaryguidelines.gov), public domain. Text was extracted from the official PDF with `scripts/extract_pdf.py`; extraction leaves some artifacts (split words, figure labels) that the retrieval has to cope with.
+
+Built by Jingwen Hu with an AI-assisted workflow (Claude Code).

@@ -1,0 +1,6 @@
+{
+  "model": "Xenova/all-MiniLM-L6-v2",
+  "dim": 384,
+  "chunks": 592,
+  "chunksSha256": "6765988d82530bebcc7ba30a5fecc3801cb252ce58c998a9eedffebdb7a6195e"
+}
