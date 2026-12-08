@@ -14,7 +14,8 @@
     "test": "vitest run",
     "index": "tsx scripts/build-index.ts",
     "eval": "tsx evals/run.ts",
-    "eval:gate": "tsx evals/run.ts --gate"
+    "eval:gate": "tsx evals/run.ts --gate",
+    "check": "npm run typecheck && npm test && npm run eval:gate"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

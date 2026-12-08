@@ -5,7 +5,7 @@ A remote [MCP](https://modelcontextprotocol.io) server that lets Claude, ChatGPT
 It is a small, complete example of two things that are easy to get wrong:
 
 - **OAuth 2.1 for an MCP server**: discovery, dynamic client registration, a consent screen, PKCE, scoped tokens, refresh-token rotation and revocation.
-- **Retrieval you can measure**: keyword, vector and hybrid search over the same corpus, scored on a 60-question golden set, with a CI gate that fails when retrieval gets worse.
+- **Retrieval you can measure**: keyword, vector and hybrid search over the same corpus, scored on a 60-question golden set, with a gate that fails when retrieval gets worse.
 
 The library it ships with is the *Dietary Guidelines for Americans, 2020-2025* (a U.S. government work in the public domain): 164 pages, 592 passages.
 
@@ -22,7 +22,8 @@ Needs Node 20 or later. No API keys: embeddings run locally (`all-MiniLM-L6-v2` 
 ```bash
 npm test            # 25 tests: OAuth flow, tools, ranking, index freshness
 npm run eval        # retrieval eval table
-npm run eval:gate   # what CI runs
+npm run eval:gate   # fails if hybrid recall drops below the baseline
+npm run check       # typecheck + tests + eval gate: run before every push
 npm run index       # rebuild data/index after changing the corpus or chunking
 ```
 
@@ -80,7 +81,7 @@ Per-question ranks are in [`evals/RESULTS.md`](evals/RESULTS.md).
 
 **What this shows.** Hybrid search is best at rank 1 and rank 5 and has the best MRR, but vector search alone is better at rank 3 (70.0% against 66.7%). Fusion pulls in keyword matches that help on exact terms ("cassava", "CACFP") and sometimes pushes a good semantic match down a place or two. On 60 questions a 3-point gap is two questions, so the honest reading is: hybrid and vector are close here, and both clearly beat keyword search. The server uses hybrid because exact-term questions are common in real use and it wins on the top result.
 
-**The gate.** [`evals/baseline.json`](evals/baseline.json) sets a floor for hybrid recall@3 and recall@5. CI runs `npm run eval:gate` on every push and fails below the floor, so a change to chunking, tokenizing or fusion cannot quietly make search worse. Query embeddings are cached in the repo, so the gate needs no model download and gives the same numbers every run.
+**The gate.** [`evals/baseline.json`](evals/baseline.json) sets a floor for hybrid recall@3 and recall@5. `npm run check` runs the type check, the tests and this gate, and exits non-zero below the floor, so a change to chunking, tokenizing or fusion cannot quietly make search worse. Query embeddings are cached in the repo, so the gate needs no model download, no network and no keys, and gives the same numbers every run. It runs locally by design: the repository has no hosted automation.
 
 **Limits of this eval.**
 
