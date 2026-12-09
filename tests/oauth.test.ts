@@ -14,7 +14,7 @@ describe("discovery", () => {
     const { app } = setup();
     const resource = await request(app).get("/.well-known/oauth-protected-resource/mcp");
     expect(resource.body.resource).toBe(`${BASE}/mcp`);
-    expect(resource.body.scopes_supported).toEqual(["library:search", "library:read"]);
+    expect(resource.body.scopes_supported).toEqual(["passages:search", "passages:read"]);
     const server = await request(app).get("/.well-known/oauth-authorization-server");
     expect(server.body.code_challenge_methods_supported).toEqual(["S256"]);
     expect(server.body.registration_endpoint).toBe(`${BASE}/register`);
@@ -30,7 +30,7 @@ describe("consent", () => {
     expect(page.res.status).toBe(200);
     expect(page.res.text).not.toContain("<script>alert(1)</script>");
     expect(page.res.text).toContain("&lt;script&gt;");
-    expect(page.res.text).toContain("library:read");
+    expect(page.res.text).toContain("passages:read");
   });
 
   it("rejects an unknown scope and an unregistered redirect URI", async () => {
@@ -62,8 +62,8 @@ describe("tokens", () => {
   it("completes the authorization-code flow with PKCE and calls a tool", async () => {
     const { app } = setup();
     const { access_token, scope } = await connect(app);
-    expect(scope).toBe("library:search library:read");
-    const { result } = await callTool(app, access_token, "search_library", { query: "cow milk infants" });
+    expect(scope).toBe("passages:search passages:read");
+    const { result } = await callTool(app, access_token, "search_passages", { query: "cow milk infants" });
     expect(result?.content[0]?.text).toContain("p2-0");
   });
 
@@ -89,17 +89,17 @@ describe("tokens", () => {
 
     const { access_token } = await connect(app);
     clock.now += 3601;
-    expect((await callTool(app, access_token, "get_library_summary", {})).status).toBe(401);
+    expect((await callTool(app, access_token, "list_sections", {})).status).toBe(401);
   });
 
   it("lets the owner grant fewer scopes than requested, and the tool enforces it", async () => {
     const { app } = setup();
-    const { access_token, scope } = await connect(app, ["library:search"]);
-    expect(scope).toBe("library:search");
-    expect((await callTool(app, access_token, "search_library", { query: "vegetables" })).result?.isError).toBeFalsy();
-    const read = await callTool(app, access_token, "read_source", { id: "p1-0" });
+    const { access_token, scope } = await connect(app, ["passages:search"]);
+    expect(scope).toBe("passages:search");
+    expect((await callTool(app, access_token, "search_passages", { query: "vegetables" })).result?.isError).toBeFalsy();
+    const read = await callTool(app, access_token, "read_passage", { id: "p1-0" });
     expect(read.result?.isError).toBe(true);
-    expect(read.result?.content[0]?.text).toContain("library:read");
+    expect(read.result?.content[0]?.text).toContain("passages:read");
   });
 
   it("rotates refresh tokens and revokes the whole grant when an old one is replayed", async () => {
@@ -108,16 +108,16 @@ describe("tokens", () => {
     const refresh = (token: string) => request(app).post("/token").type("form").send({ grant_type: "refresh_token", client_id: clientId, refresh_token: token });
     const second = (await refresh(refresh_token)).body as { access_token: string; refresh_token: string };
     expect(second.refresh_token).not.toBe(refresh_token);
-    expect((await callTool(app, second.access_token, "get_library_summary", {})).status).toBe(200);
+    expect((await callTool(app, second.access_token, "list_sections", {})).status).toBe(200);
     expect((await refresh(refresh_token)).body.error).toBe("invalid_grant"); // replay of the old token
-    expect((await callTool(app, second.access_token, "get_library_summary", {})).status).toBe(401);
+    expect((await callTool(app, second.access_token, "list_sections", {})).status).toBe(401);
     expect((await refresh(second.refresh_token)).body.error).toBe("invalid_grant");
   });
 
   it("cannot widen scope on refresh", async () => {
     const { app } = setup();
-    const { clientId, refresh_token } = await connect(app, ["library:search"]);
-    const res = await request(app).post("/token").type("form").send({ grant_type: "refresh_token", client_id: clientId, refresh_token, scope: "library:search library:read" });
+    const { clientId, refresh_token } = await connect(app, ["passages:search"]);
+    const res = await request(app).post("/token").type("form").send({ grant_type: "refresh_token", client_id: clientId, refresh_token, scope: "passages:search passages:read" });
     expect(res.body.error).toBe("invalid_scope");
   });
 
@@ -125,11 +125,11 @@ describe("tokens", () => {
     const { app } = setup();
     const a = await connect(app);
     await request(app).post("/revoke").type("form").send({ client_id: a.clientId, token: a.access_token });
-    expect((await callTool(app, a.access_token, "get_library_summary", {})).status).toBe(401);
+    expect((await callTool(app, a.access_token, "list_sections", {})).status).toBe(401);
 
     const b = await connect(app);
     await request(app).post("/revoke").type("form").send({ client_id: b.clientId, token: b.refresh_token });
-    expect((await callTool(app, b.access_token, "get_library_summary", {})).status).toBe(401);
+    expect((await callTool(app, b.access_token, "list_sections", {})).status).toBe(401);
   });
 
   it("refuses a token that was issued for a different resource", async () => {
@@ -140,7 +140,7 @@ describe("tokens", () => {
     const requestId = /name="request_id" value="([^"]+)"/.exec(res.text)![1]!;
     const code = new URL((await decide(app, requestId)).headers.location as string).searchParams.get("code")!;
     const tokens = (await request(app).post("/token").type("form").send({ grant_type: "authorization_code", client_id: clientId, code, code_verifier: verifier, redirect_uri: REDIRECT })).body;
-    expect((await callTool(app, tokens.access_token, "get_library_summary", {})).status).toBe(401);
+    expect((await callTool(app, tokens.access_token, "list_sections", {})).status).toBe(401);
   });
 });
 
@@ -149,11 +149,11 @@ describe("tools", () => {
     const { app } = setup();
     const { access_token } = await connect(app);
     const list = await request(app).post("/mcp").set("Authorization", `Bearer ${access_token}`).set("Accept", "application/json, text/event-stream").send({ jsonrpc: "2.0", id: 1, method: "tools/list" });
-    expect(list.text).toContain("search_library");
-    expect(list.text).toContain("read_source");
-    expect(list.text).toContain("get_library_summary");
-    const read = await callTool(app, access_token, "read_source", { id: "p3-0" });
+    expect(list.text).toContain("search_passages");
+    expect(list.text).toContain("read_passage");
+    expect(list.text).toContain("list_sections");
+    const read = await callTool(app, access_token, "read_passage", { id: "p3-0" });
     expect(read.result?.content[0]?.text).toContain("PDF page 3");
-    expect((await callTool(app, access_token, "read_source", { id: "p99-0" })).result?.isError).toBe(true);
+    expect((await callTool(app, access_token, "read_passage", { id: "p99-0" })).result?.isError).toBe(true);
   });
 });

@@ -35,7 +35,7 @@ export async function register(app: ReturnType<typeof setup>["app"]) {
 }
 
 /** Opens the consent screen and returns the request id embedded in its form. */
-export async function openConsent(app: ReturnType<typeof setup>["app"], clientId: string, challenge: string, scope = "library:search library:read") {
+export async function openConsent(app: ReturnType<typeof setup>["app"], clientId: string, challenge: string, scope = "passages:search passages:read") {
   const res = await request(app).get("/authorize").query({
     response_type: "code", client_id: clientId, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: "S256",
     scope, state: "xyz", resource: `${BASE}/mcp`,
@@ -45,7 +45,7 @@ export async function openConsent(app: ReturnType<typeof setup>["app"], clientId
 
 export async function decide(app: ReturnType<typeof setup>["app"], requestId: string, o: { decision?: string; scopes?: string[]; password?: string } = {}) {
   return request(app).post("/consent").type("form").send({
-    request_id: requestId, decision: o.decision ?? "approve", scopes: o.scopes ?? ["library:search", "library:read"], password: o.password ?? PASSWORD,
+    request_id: requestId, decision: o.decision ?? "approve", scopes: o.scopes ?? ["passages:search", "passages:read"], password: o.password ?? PASSWORD,
   });
 }
 

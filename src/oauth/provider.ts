@@ -15,8 +15,8 @@ import type { OAuthClientInformationFull, OAuthTokenRevocationRequest, OAuthToke
 import { consentPage } from "./consent-page.js";
 
 export const SCOPES = {
-  "library:search": "Search your library and see matching passages",
-  "library:read": "Read the full text of a passage",
+  "passages:search": "Search your library and see matching passages",
+  "passages:read": "Read the full text of a passage",
 } as const;
 export type Scope = keyof typeof SCOPES;
 export const ALL_SCOPES = Object.keys(SCOPES) as Scope[];

@@ -7,7 +7,7 @@
 - **The problem.** AI assistants are more useful when they can look things up in your own documents. But you should decide what they can see, and be able to take that access back.
 - **What this does.** It puts a sign-in and permission screen in front of a document library. You tick what the assistant may do (search only, or also read full pages). You can cancel the access at any time.
 - **How well the search works.** On 60 test questions, I checked whether the right passage shows up in the top 5 results. It does for **77%** of them, against 60% for plain keyword search. If a later change makes search worse, an automatic check fails.
-- **Why I built it.** At work I built the same thing for [Thinker](https://thinker.aristai.io), a live product whose code is private. This is a from-scratch version on public data that anyone can read and run. It contains nothing from work.
+- **Why I built it.** Sign-in for AI tools is easy to get subtly wrong, and search quality is easy to claim and hard to show. This is a small, complete example of both that anyone can read and run, built on public data.
 
 ## What it looks like
 
@@ -56,9 +56,9 @@ npm run index       # rebuild data/index after changing the corpus or chunking
 
 | Tool | Needs scope | Returns |
 |---|---|---|
-| `get_library_summary` | `library:search` | Sections and passage counts |
-| `search_library` | `library:search` | Up to 10 snippets with ids, sections and page numbers |
-| `read_source` | `library:read` | One full passage with its citation |
+| `list_sections` | `passages:search` | Sections and passage counts |
+| `search_passages` | `passages:search` | Up to 10 snippets with ids, sections and page numbers |
+| `read_passage` | `passages:read` | One full passage with its citation |
 
 Search returns snippets and reading returns full text on purpose. The owner can allow search without allowing full-text reads, and each tool checks the token's scopes itself.
 

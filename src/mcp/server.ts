@@ -19,10 +19,10 @@ export function buildMcpServer(library: Library): McpServer {
   const server = new McpServer({ name: "library-mcp", version: "0.1.0" });
 
   server.registerTool(
-    "get_library_summary",
+    "list_sections",
     { description: "List what is in the library: the source document and its sections, with passage counts.", inputSchema: {} },
     async (_args, extra) => {
-      const denied = missingScope(extra.authInfo, "library:search");
+      const denied = missingScope(extra.authInfo, "passages:search");
       if (denied) return denied;
       const sections = new Map<string, number>();
       for (const c of library.chunks) sections.set(c.section, (sections.get(c.section) ?? 0) + 1);
@@ -31,17 +31,17 @@ export function buildMcpServer(library: Library): McpServer {
   );
 
   server.registerTool(
-    "search_library",
+    "search_passages",
     {
       description:
-        "Search the library for passages that answer a question. Returns short snippets with ids; call read_source for the full passage before quoting it.",
+        "Search the library for passages that answer a question. Returns short snippets with ids; call read_passage for the full passage before quoting it.",
       inputSchema: {
         query: z.string().min(2).max(500).describe("A question or keywords"),
         limit: z.number().int().min(1).max(10).default(5),
       },
     },
     async ({ query, limit }, extra) => {
-      const denied = missingScope(extra.authInfo, "library:search");
+      const denied = missingScope(extra.authInfo, "passages:search");
       if (denied) return denied;
       const hits = await library.search(query, limit, "hybrid");
       if (hits.length === 0) return text("No passages matched. The library may not cover this topic.");
@@ -57,16 +57,16 @@ export function buildMcpServer(library: Library): McpServer {
   );
 
   server.registerTool(
-    "read_source",
+    "read_passage",
     {
-      description: "Read one passage in full by the id that search_library returned.",
+      description: "Read one passage in full by the id that search_passages returned.",
       inputSchema: { id: z.string().regex(/^p\d+-\d+$/).describe("Passage id, e.g. p44-1") },
     },
     async ({ id }, extra) => {
-      const denied = missingScope(extra.authInfo, "library:read");
+      const denied = missingScope(extra.authInfo, "passages:read");
       if (denied) return denied;
       const chunk = library.get(id);
-      if (!chunk) return { ...text(`No passage has the id "${id}". Use an id from search_library.`), isError: true };
+      if (!chunk) return { ...text(`No passage has the id "${id}". Use an id from search_passages.`), isError: true };
       return text({ id: chunk.id, citation: `${SOURCE}, ${chunk.section}, PDF page ${chunk.page}`, text: chunk.text });
     },
   );
